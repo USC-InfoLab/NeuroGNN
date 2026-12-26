@@ -103,11 +103,24 @@ Preprocessing for seizure classification:
 python ./data/preprocess_classification.py --resampled_dir <resampled-dir> --raw_data_dir <tusz-data-dir> --output_dir <preproc-dir> --clip_len <clip-len> --time_step_size 1 --is_fft
 ```
 
+### Using Other TUSZ Versions
+The file markers in `./data` list the files of TUSZ v1.5.2. Newer versions (v2.x) renamed the files and store the annotations in `.csv`/`.csv_bi` files, so they need their own file markers. After resampling, create them with:
+```bash
+python ./data/generate_file_markers.py --raw_data_dir <tusz-data-dir>/edf --resampled_dir <resampled-dir> --output_dir <markers-dir> --train_split train --dev_split dev --test_split eval
+```
+This writes the train/dev/test clip lists for all three tasks and the mean and standard deviation of the training data. If `--dev_split` is omitted, validation patients are taken from the training set. Patients never appear in more than one set.
+
+Then select the new file markers for all preprocessing and training commands:
+```bash
+export NEUROGNN_FILE_MARKERS_DIR=<markers-dir>
+```
+Results on other versions are not comparable with those in our paper, because the data and the splits differ.
+
 ## Training
 
 ### Optional: Logging with Weights & Biases
 
-For those interested in tracking and visualizing their training experiments, you can optionally log your results to Weights & Biases. If you don't have a wandb account, you can create one at [wandb.ai](https://wandb.ai/site). To enable wandb logging, add the `--use_wandb` flag to your training commands. This is entirely optional and can be omitted if you prefer not to use wandb.
+For those interested in tracking and visualizing their training experiments, you can optionally log your results to Weights & Biases. If you don't have a wandb account, you can create one at [wandb.ai](https://wandb.ai/site). To enable wandb logging, install it with `pip install wandb` and add the `--use_wandb` flag to your training commands. This is entirely optional and can be omitted if you prefer not to use wandb.
 
 
 ### Seizure Detection
@@ -142,9 +155,21 @@ To fine-tune seizure detection/seizure type classification models from self-supe
 --fine_tune --load_model_path <pretrained-model-checkpoint>
 ```
 
+### Evaluation Only
+To evaluate a trained model without training, omit `--do_train` and pass the checkpoint with `--load_model_path <model-checkpoint>`. Use the same task and model arguments as for training.
+
 ## Pretrained Models
 
 We provide pretrained checkpoints for seizure detection, classification, and self-supervised learning tasks. These models are available in the [`neurognn_checkpoints`](neurognn_checkpoints) directory of our repository. You can leverage these models to kickstart your research or applications related to EEG data analysis.
+
+
+## Tests
+
+The tests run on CPU with synthetic data and do not need TUSZ:
+```bash
+pip install pytest
+python -m pytest tests
+```
 
 
 ## Citation

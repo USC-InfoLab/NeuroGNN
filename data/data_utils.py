@@ -1,13 +1,30 @@
 import numpy as np
 import random
+import csv
 import os
 import sys
 
-sys.path.append("../")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(REPO_ROOT)
 import pyedflib
 from constants import INCLUDED_CHANNELS, FREQUENCY, ALL_LABEL_DICT
 from scipy.fftpack import fft
 from scipy.signal import resample, correlate
+
+
+def get_file_marker_dir(task):
+    """
+    Args:
+        task: "detection", "classification" or "ssl"
+    Returns:
+        directory with the file markers of the task. Defaults to the markers
+        shipped in data/ (TUSZ v1.5.2); set the environment variable
+        NEUROGNN_FILE_MARKERS_DIR to use markers created by
+        data/generate_file_markers.py instead.
+    """
+    root = os.environ.get("NEUROGNN_FILE_MARKERS_DIR") or os.path.join(
+        REPO_ROOT, "data")
+    return os.path.join(root, "file_markers_" + task)
 
 
 def computeFFT(signals, n):
@@ -79,6 +96,22 @@ def getOrderedChannels(file_name, verbose, labels_object, channel_names):
     return ordered_channels
 
 
+def readCsvAnnotations(csv_file):
+    """
+    Read a TUSZ v2.x annotation file (.csv or .csv_bi)
+    Args:
+        csv_file: annotation file name
+    Returns:
+        list of (start time in seconds, stop time in seconds, label)
+    """
+    with open(csv_file, newline="") as f:
+        lines = [l for l in f if l.strip() and not l.startswith("#")]
+    return [
+        (float(row["start_time"]), float(row["stop_time"]), row["label"].strip().lower())
+        for row in csv.DictReader(lines)
+    ]
+
+
 def getSeizureTimes(file_name):
     """
     Args:
@@ -86,7 +119,15 @@ def getSeizureTimes(file_name):
     Returns:
         seizure_times: list of times of seizure onset in seconds
     """
-    tse_file = file_name.split(".edf")[0] + ".tse_bi"
+    base_name = file_name.split(".edf")[0]
+    tse_file = base_name + ".tse_bi"
+    if not os.path.exists(tse_file) and os.path.exists(base_name + ".csv_bi"):
+        # TUSZ v2.x
+        return sorted(
+            [start, stop]
+            for start, stop, label in readCsvAnnotations(base_name + ".csv_bi")
+            if label == "seiz"
+        )
 
     seizure_times = []
     with open(tse_file) as f:
@@ -123,7 +164,7 @@ def getSeizureClass(file_name, target_labels_dict=None, file_type="edf"):
     elif file_type == "tse":
         tse_file = file_name
     else:
-        raise valueError("Unrecognized file type.")
+        raise ValueError("Unrecognized file type.")
 
     seizure_class = []
     with open(tse_file) as f:

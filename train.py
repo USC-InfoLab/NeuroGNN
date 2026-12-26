@@ -64,9 +64,6 @@ def main(args):
     augment_metaseries = True if args.model_name == 'neurognn' else False
 
     # Build dataset
-    already_cached = False
-    cached_dataloader_path = f'./cached_data/{args.model_name}_{args.task}_{args.max_seq_len}s_dataloader.pkl'
-    log.info(f'Cached dataloader path: {cached_dataloader_path}')
     log.info('Building dataset...')
     if args.task == 'detection':
         if not args.sampled_train:
@@ -250,9 +247,13 @@ def main(args):
         except KeyboardInterrupt:
             print('-' * 99)
             print('Exiting from training early')
+    else:
+        # Evaluation only: args.py guarantees that load_model_path is set
+        model = utils.load_model_checkpoint(args.load_model_path, model)
+        model = model.to(device)
 
     # Evaluate on dev and test set
-    log.info('Training DONE. Evaluating model...')
+    log.info('Evaluating model...')
     dev_results = evaluate(model,
                            dataloaders['dev'],
                            args,
@@ -284,7 +285,9 @@ def main(args):
     for k, v in test_results.items():
         wandb_logger.log('test/{}'.format(k), v, 0)
         
-    if not already_cached:
+    if args.cache_dataloaders:
+        cached_dataloader_path = f'./cached_data/{args.model_name}_{args.task}_{args.max_seq_len}s_dataloader.pkl'
+        os.makedirs(os.path.dirname(cached_dataloader_path), exist_ok=True)
         torch.save(dataloaders, cached_dataloader_path)
         log.info(f'Dataloaders saved to {cached_dataloader_path}')
 
@@ -352,7 +355,8 @@ def train(model, dataloaders, args, device, save_dir, log, tbx, wandb_logger=Non
                 if args.model_name == "dcrnn":
                     logits, _ = model(x, seq_lengths, supports)
                 elif args.model_name == "densecnn":
-                    x = x.transpose(-1, -2).reshape(batch_size, -1, args.num_nodes) # (batch_size, seq_len, num_nodes)
+                    if x.dim() == 4:  # (batch_size, seq_len, num_nodes, input_dim)
+                        x = x.transpose(-1, -2).reshape(batch_size, -1, args.num_nodes)
                     logits = model(x)
                 elif args.model_name == "lstm" or args.model_name == "cnnlstm":
                     logits = model(x, seq_lengths)
@@ -403,10 +407,6 @@ def train(model, dataloaders, args, device, save_dir, log, tbx, wandb_logger=Non
                                        eval_results[args.metric_name])
                 
                 
-                # cache dataloaders
-                if args.cache_dataloaders:
-                    pass
-
                 # Accumulate patience for early stopping
                 if eval_results['loss'] < prev_val_loss:
                     patience_count = 0
@@ -449,6 +449,12 @@ def evaluate(
     # To evaluate mode
     model.eval()
 
+    # Start from an empty meter so the loss covers this evaluation only
+    if nll_meter is None:
+        nll_meter = utils.AverageMeter()
+    else:
+        nll_meter.reset()
+
     # Define loss function
     if args.task == 'detection':
         loss_fn = nn.BCEWithLogitsLoss().to(device)
@@ -475,7 +481,8 @@ def evaluate(
             if args.model_name == "dcrnn":
                 logits, _ = model(x, seq_lengths, supports)
             elif args.model_name == "densecnn":
-                x = x.transpose(-1, -2).reshape(batch_size, -1, args.num_nodes) # (batch_size, len*freq, num_nodes)
+                if x.dim() == 4:  # (batch_size, seq_len, num_nodes, input_dim)
+                    x = x.transpose(-1, -2).reshape(batch_size, -1, args.num_nodes)
                 logits = model(x)
             elif args.model_name == "lstm" or args.model_name == "cnnlstm":
                 logits = model(x, seq_lengths)
@@ -497,8 +504,7 @@ def evaluate(
 
             # Update loss
             loss = loss_fn(logits, y)
-            if nll_meter is not None:
-                nll_meter.update(loss.item(), batch_size)
+            nll_meter.update(loss.item(), batch_size)
 
             y_pred_all.append(y_pred)
             y_true_all.append(y_true)
@@ -526,8 +532,7 @@ def evaluate(
                                         file_names=file_name_all,
                                         average="binary" if args.task == "detection" else "weighted")
 
-    eval_loss = nll_meter.avg if (nll_meter is not None) else loss.item()
-    results_list = [('loss', eval_loss),
+    results_list = [('loss', nll_meter.avg),
                     ('acc', scores_dict['acc']),
                     ('F1', scores_dict['F1']),
                     ('recall', scores_dict['recall']),

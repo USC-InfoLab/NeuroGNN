@@ -1,20 +1,20 @@
+import os
 import sys
 
-sys.path.append("../")
-sys.path.append(".")
-# print current working dir
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from constants import INCLUDED_CHANNELS, FREQUENCY
-from data_utils import resampleData, getEDFsignals, getOrderedChannels
+from data.data_utils import resampleData, getEDFsignals, getOrderedChannels
 from tqdm import tqdm
 import argparse
 import numpy as np
-import os
 import pyedflib
 import h5py
 import scipy
 
 
 def resample_all(raw_edf_dir, save_dir):
+    os.makedirs(save_dir, exist_ok=True)
+
     edf_files = []
     for path, subdirs, files in os.walk(raw_edf_dir):
         for name in files:
@@ -48,10 +48,12 @@ def resample_all(raw_edf_dir, save_dir):
                 hf.create_dataset("resampled_signal", data=signal_array)
                 hf.create_dataset("resample_freq", data=FREQUENCY)
 
-        except BaseException:
-            failed_files.append(edf_fn)
+        except Exception as e:
+            failed_files.append((edf_fn, repr(e)))
 
     print("DONE. {} files failed.".format(len(failed_files)))
+    for edf_fn, reason in failed_files:
+        print("  {}: {}".format(edf_fn, reason))
 
 
 if __name__ == "__main__":
