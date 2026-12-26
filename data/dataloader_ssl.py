@@ -16,10 +16,7 @@ from data.data_utils import *
 import utils
 import pyedflib
 
-repo_paths = str(Path.cwd()).split('NeuroGNN')
-repo_paths = Path(repo_paths[0]).joinpath('NeuroGNN')
-sys.path.append(repo_paths)
-FILEMARKER_DIR = Path(repo_paths).joinpath('data/file_markers_ssl')
+FILEMARKER_DIR = get_file_marker_dir('ssl')
 
 
 def computeSliceMatrix(

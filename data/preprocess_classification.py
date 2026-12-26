@@ -1,13 +1,13 @@
 import os
 import sys
-import sys
-sys.path.append('../')
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import argparse
 import h5py
 from tqdm import tqdm
-from dataloader_classification import computeSliceMatrix
+from data.data_utils import get_file_marker_dir
+from data.dataloader_classification import computeSliceMatrix
 
-FILE_MARKER_DIR = "./file_markers_classification"
+FILE_MARKER_DIR = get_file_marker_dir("classification")
 
 def main(
         resample_dir,
@@ -45,8 +45,7 @@ def main(
         str(clip_len) +
         '_timeStepSize' +
         str(time_step_size))
-    if not os.path.exists(output_dir):
-        os.mkdir(output_dir)
+    os.makedirs(output_dir, exist_ok=True)
 
     delayed_results = []
     delayed_files = []

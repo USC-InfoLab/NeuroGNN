@@ -18,10 +18,7 @@ import pyedflib
 from sklearn.model_selection import StratifiedShuffleSplit
 
 
-repo_paths = str(Path.cwd()).split('NeuroGNN')
-repo_paths = Path(repo_paths[0]).joinpath('NeuroGNN')
-sys.path.append(repo_paths)
-FILEMARKER_DIR = Path(repo_paths).joinpath('data/file_markers_classification')
+FILEMARKER_DIR = get_file_marker_dir('classification')
 
 
 def computeSliceMatrix(
@@ -590,7 +587,7 @@ def load_dataset_classification_sampled(
             shuffle = True
             batch_size = train_batch_size
             # Extract all labels from training set
-            all_train_labels = [data[1] for data in dataset]
+            all_train_labels = [tup[1] for tup in dataset.file_tuples]
             
             # Use StratifiedShuffleSplit to get stratified indices
             sss = StratifiedShuffleSplit(n_splits=1, test_size=1-train_sampling_ratio, random_state=42)

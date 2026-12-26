@@ -17,10 +17,7 @@ from data.data_utils import *
 import utils
 import pyedflib
 
-repo_paths = str(Path.cwd()).split('eeg-gnn-ssl')
-repo_paths = Path(repo_paths[0]).joinpath('eeg-gnn-ssl')
-sys.path.append(repo_paths)
-FILEMARKER_DIR = Path(repo_paths).joinpath('data/file_markers_classification')
+FILEMARKER_DIR = get_file_marker_dir('classification')
 
 
 def computeSliceMatrix(
@@ -64,6 +61,7 @@ def computeSliceMatrix(
     # get corresponding eeg clip
     signal_array = signal_array[:, start_t:end_t]
 
+    eeg_clip = signal_array
     if is_fft:
         eeg_clip, _ = computeFFT(signal_array, n=signal_array.shape[-1])
 
@@ -77,7 +75,7 @@ def computeSliceMatrix(
         zeros = np.zeros((eeg_clip.shape[0], diff))
         eeg_clip = np.concatenate((eeg_clip, zeros), axis=1)
     elif diff < 0:
-        eeg_clip = eeg_clip[:,:int(FREQUENCY * window_size)]
+        eeg_clip = eeg_clip[:, :diff]
 
     return eeg_clip.T, seq_len
 

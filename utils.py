@@ -33,8 +33,6 @@ import os
 import sys
 import pickle
 import scipy.sparse as sp
-import wandb
-from sentence_transformers import SentenceTransformer
 from constants import CORTEX_REGIONS_DESCRIPTIONS, ELECTRODES_BROADMANN_MAPPING, BROADMANN_AREA_DESCRIPTIONS
 from collections import defaultdict
 
@@ -47,6 +45,10 @@ class WandbLogger():
     def __init__(self, project, is_used, name=None):
 
         self.is_used = is_used
+        if is_used:
+            # optional dependency, only needed with --use_wandb
+            global wandb
+            import wandb
         if is_used and not name:
             wandb.init(project=project)
         elif is_used and name:
@@ -193,7 +195,7 @@ class CheckpointSaver:
 
 
 def load_model_checkpoint(checkpoint_file, model, optimizer=None):
-    checkpoint = torch.load(checkpoint_file)
+    checkpoint = torch.load(checkpoint_file, map_location='cpu')
     model.load_state_dict(checkpoint['model_state'])
     if optimizer is not None:
         optimizer.load_state_dict(checkpoint['optimizer_state'])
@@ -557,6 +559,7 @@ def get_electrode_descriptions(electrode_brodmann_map, brodmann_area_descrips):
 
 
 def get_semantic_embeds():
+    from sentence_transformers import SentenceTransformer  # slow import
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
     llm = SentenceTransformer('sentence-transformers/all-mpnet-base-v2')
     

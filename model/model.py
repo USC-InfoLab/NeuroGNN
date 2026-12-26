@@ -336,7 +336,8 @@ class DCRNNModel_nextTimePred(nn.Module):
         decoder_inputs = torch.transpose(decoder_inputs, dim0=0, dim1=1)
 
         # initialize the hidden state of the encoder
-        init_hidden_state = self.encoder.init_hidden(batch_size).cuda()
+        init_hidden_state = self.encoder.init_hidden(
+            batch_size).to(encoder_inputs.device)
 
         # encoder
         # (num_layers, batch, rnn_units*num_nodes)
@@ -579,7 +580,7 @@ class NeuroGNN_GraphConstructor(nn.Module):
         X = weighted_res.permute(0, 1, 2).contiguous()
         X = self.layer_norm3(X)
         if self.semantic_embs is not None:
-            init_sem_embs = self.semantic_embs.to(x.get_device())
+            init_sem_embs = self.semantic_embs.to(x.device)
             transformed_embeds = self.linear_semantic_embs(init_sem_embs)
             # transformed_embeds = self.semantic_embs_layer_norm(transformed_embeds + init_sem_embs)
             # transformed_embeds = self.semantic_embs.to(x.get_device())
@@ -588,7 +589,7 @@ class NeuroGNN_GraphConstructor(nn.Module):
             X = torch.cat((X, transformed_embeds), dim=2)
             
         embed_att = self.get_embed_att_mat_cosine(transformed_embeds)
-        self.dist_adj = self.dist_adj.to(x.get_device())
+        self.dist_adj = self.dist_adj.to(x.device)
         attention = ((self.att_alpha*self.dist_adj) + (1-self.att_alpha)*embed_att) * attention
         adj_mat_unthresholded = attention.detach().clone()
         

@@ -188,9 +188,12 @@ def train(
                     standard_scaler=scaler,
                     device=device)
                 
-                # Calculate the hierarchical consistency loss
-                consistency_loss = hierarchical_loss(seq_preds, META_NODE_INDICES)
-                total_loss = 0.9 * loss + 0.1 * consistency_loss
+                if args.model_name == "neurognn":
+                    # Calculate the hierarchical consistency loss
+                    consistency_loss = hierarchical_loss(seq_preds, META_NODE_INDICES)
+                    total_loss = 0.9 * loss + 0.1 * consistency_loss
+                else:  # no meta-nodes in the other models
+                    total_loss = loss
 
                 loss_val = loss.item()
                 
@@ -262,6 +265,12 @@ def evaluate(model, dataloader, args, save_dir, device, is_test=False,
     # To evaluate mode
     model.eval()
 
+    # Start from an empty meter so the loss covers this evaluation only
+    if nll_meter is None:
+        nll_meter = utils.AverageMeter()
+    else:
+        nll_meter.reset()
+
     file_name_all = []
     y_truths = []
     y_preds = []
@@ -278,7 +287,6 @@ def evaluate(model, dataloader, args, save_dir, device, is_test=False,
 
             # Forward
             # (batch_size, output_seq_len, num_nodes, output_dim)
-            seq_preds = model(x, y, supports)
             if args.model_name == "dcrnn":
                 seq_preds = model(x, y, supports)
             elif args.model_name == "neurognn":
@@ -293,8 +301,7 @@ def evaluate(model, dataloader, args, save_dir, device, is_test=False,
                 standard_scaler=scaler,
                 device=device)
 
-            if nll_meter is not None:
-                nll_meter.update(loss.item(), batch_size)
+            nll_meter.update(loss.item(), batch_size)
 
             file_name_all.extend(file_name)
             y_truths.append(y.cpu().numpy())
@@ -308,9 +315,7 @@ def evaluate(model, dataloader, args, save_dir, device, is_test=False,
     # (all_samples, output_len, num_nodes, output_dim)
     y_preds = np.concatenate(y_preds, axis=0)
 
-    eval_loss = nll_meter.avg if (nll_meter is not None) else loss.item()
-
-    return eval_loss
+    return nll_meter.avg
 
 
 def hierarchical_loss(y_hat, meta_node_indices):

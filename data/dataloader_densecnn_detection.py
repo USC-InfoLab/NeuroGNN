@@ -16,10 +16,7 @@ import scipy
 import scipy.signal
 from pathlib import Path
 
-repo_paths = str(Path.cwd()).split('eeg-gnn-ssl')
-repo_paths = Path(repo_paths[0]).joinpath('eeg-gnn-ssl')
-sys.path.append(repo_paths)
-FILEMARKER_DIR = Path(repo_paths).joinpath('data/file_markers_detection')
+FILEMARKER_DIR = get_file_marker_dir('detection')
 
 
 def computeSliceMatrix(
@@ -290,10 +287,6 @@ def load_dataset_detection(
         datasets: dictionary of train/dev/test datasets
         scaler: standard scaler
     """
-    if (graph_type is not None) and (
-            graph_type not in ['individual', 'combined']):
-        raise NotImplementedError
-
     # load mean and std
     if standardize:
         means_dir = os.path.join(
@@ -385,10 +378,6 @@ def load_dataset_detection_sampled(
         datasets: dictionary of train/dev/test datasets
         scaler: standard scaler
     """
-    if (graph_type is not None) and (
-            graph_type not in ['individual', 'combined']):
-        raise NotImplementedError
-
     # load mean and std
     if standardize:
         means_dir = os.path.join(
